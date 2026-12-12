@@ -92,3 +92,30 @@ test('strict dispatch preserves class-backed tool registrations', async () => {
   assert.deepEqual(await dispatcher.dispatch({ tool: 'lookupOrder', args: { id: 'order-a' } }, identity),
     { allowed: true, result: { status: 'shipped' } });
 });
+
+test('strict dispatch checks extension permissions after async tool policy and approval', async () => {
+  const identity = { userId: 'user-1', tenantId: 'store-a', agentId: 'support' };
+  for (const revokeAt of ['authorize', 'consumeApproval']) {
+    let grants = ['data:read'];
+    let executions = 0;
+    const dispatcher = new StrictToolDispatcher({
+      lookup: {
+        requiredCapabilities: ['data:read'],
+        validate: () => true,
+        authorize: async () => {
+          if (revokeAt === 'authorize') grants = [];
+          return true;
+        },
+        requiresApproval: true,
+        consumeApproval: async () => {
+          if (revokeAt === 'consumeApproval') grants = [];
+          return true;
+        },
+        execute: () => { executions += 1; },
+      },
+    }, { getExtensionPermission: () => ({ allowed: true, grantedCapabilities: grants }) });
+    const result = await dispatcher.dispatch({ tool: 'lookup', args: {} }, identity);
+    assert.equal(result.reason, 'extension_permission_denied', revokeAt);
+    assert.equal(executions, 0);
+  }
+});

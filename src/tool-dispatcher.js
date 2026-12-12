@@ -54,40 +54,52 @@ class StrictToolDispatcher {
     try {
       args = structuredClone(call.args);
       caller = structuredClone(identity);
-      if (this.#getExtensionPermission) {
-        const report = await this.#getExtensionPermission(structuredClone(caller));
-        if (report?.allowed !== true) {
-          return {
-            ...deny('extension_permission_denied'),
-            findings: report?.findings || [],
-            approvalAction: report?.approvalAction ?? null,
-          };
-        }
-        const grants = Array.isArray(report.grantedCapabilities) ? report.grantedCapabilities : [];
-        const missing = tool.requiredCapabilities.filter((name) => !grants.includes(name));
-        if (missing.length > 0) {
-          return {
-            ...deny('extension_permission_denied'), approvalAction: null,
-            findings: [{
-              code: 'tool_outside_approved_scope', capabilities: missing,
-              message: 'This tool requires permissions outside the approved scope.',
-            }],
-          };
-        }
-      }
 
       // Each policy callback gets a copy so it cannot change the call being authorized.
       if (await tool.validate(structuredClone(args)) !== true) return deny('invalid_arguments');
       if (await tool.authorize(structuredClone(args), structuredClone(caller)) !== true) return deny('forbidden');
-      if (tool.requiresApproval && (
-        !tool.consumeApproval
-        || await tool.consumeApproval(structuredClone(args), structuredClone(caller)) !== true
-      )) return deny('approval_required');
+      if (this.#getExtensionPermission) {
+        const denied = await this.#checkExtensionPermission(tool, caller);
+        if (denied) return denied;
+      }
+      if (tool.requiresApproval) {
+        if (!tool.consumeApproval
+          || await tool.consumeApproval(structuredClone(args), structuredClone(caller)) !== true) {
+          return deny('approval_required');
+        }
+        if (this.#getExtensionPermission) {
+          const denied = await this.#checkExtensionPermission(tool, caller);
+          if (denied) return denied;
+        }
+      }
     } catch {
       return deny('policy_error');
     }
 
     return { allowed: true, result: await tool.execute(args, caller) };
+  }
+
+  async #checkExtensionPermission(tool, caller) {
+    const report = await this.#getExtensionPermission(structuredClone(caller));
+    if (report?.allowed !== true) {
+      return {
+        ...deny('extension_permission_denied'),
+        findings: report?.findings || [],
+        approvalAction: report?.approvalAction ?? null,
+      };
+    }
+    const grants = Array.isArray(report.grantedCapabilities) ? report.grantedCapabilities : [];
+    const missing = tool.requiredCapabilities.filter((name) => !grants.includes(name));
+    if (missing.length > 0) {
+      return {
+        ...deny('extension_permission_denied'), approvalAction: null,
+        findings: [{
+          code: 'tool_outside_approved_scope', capabilities: missing,
+          message: 'This tool requires permissions outside the approved scope.',
+        }],
+      };
+    }
+    return null;
   }
 
   async dispatchMcp(message, identity) {
