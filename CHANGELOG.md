@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Added `blackwall inspect` for local skill bundles and MCP configurations, with a shared approval policy across both SDKs.
+- Added permission-combination reports that explain serious blocks and route approval through an authorized Settings action.
+- Added signed approvals for a subset of requested capabilities. The dispatcher enforces the approved scope and rechecks it after asynchronous authorization or approval.
+- Added order lookup examples and regression tests for stale, tampered, and revoked approvals.
+
 ## 0.7.0
 
 Security hardening release. Read "Migrating to 0.7.0" in MIGRATING.md before upgrading.
