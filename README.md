@@ -40,11 +40,21 @@ The JavaScript and Python commands accept the same version 1 policy:
 }
 ```
 
-Keep this policy outside the bundle and writable only by trusted operators. After reviewing an extension, record its reported `digest` and complete `capabilities` array under `approvals[<id>]`. The ID identifies the extension in this policy. An approval must match both values, and every capability must appear in `allowedCapabilities`. An update that adds `data:export` requires a new approval even if policy permits exports in general.
+Keep this policy outside the bundle and writable only by trusted operators. After reviewing an extension, record its reported `digest` and complete `capabilities` array under `approvals[<id>]`. The ID identifies the extension in this policy. An approval must match both values, and every capability must appear in `allowedCapabilities`. An update that adds `data:export` requires an authorized Settings approval even if policy permits exports in general.
 
 A skill may declare capabilities in a root `blackwall.json`. An MCP config may have a separate manifest passed via `--manifest`. Both use the same format, for example `{"capabilities":["data:read"]}`. Blackwall also reports `process:execute` for command-based MCP servers and `network:connect` for HTTP(S) servers. JSON exit codes are `0` for approval and `2` for a policy denial or a missing or stale approval. Invalid inputs return `1` with a diagnostic on stderr.
 
 The fingerprint covers the skill's regular files and relative paths, or the MCP config bytes and any supplied manifest. Inspect from a stable snapshot. The scanner rejects symlinks and special files in the bundle and limits an inspection to 10 MiB, 512 skill entries, and 16 directory levels below the skill root. The CLI works offline and never starts servers or runs scripts. Capabilities outside the local files, such as an MCP server exposing a new tool at the same URL, require independent runtime controls. Use the exit code in an install or CI gate to enforce the decision.
+
+### Permission reports and Settings approval
+
+Set a unique `workspaceId` in the trusted policy and list the capabilities available to the extension through other workspace tools in `workspaceCapabilities`. For example, `["network:send"]` makes a skill that can read customer data a serious finding even if the skill does not declare an external-send capability itself. `network:connect` describes MCP transport and is distinct from the ability to send application data.
+
+Render `findings` with the capability names and explanation. An `approvalAction` of `review` can show the ordinary approval control. A value of `settings` should show a Settings link and no inline approval. A null value offers no approval, including when policy forbids a requested capability. The inspector uses declared and host-configured capabilities. It does not observe what a third-party server is actually doing.
+
+In the host's server-side Settings handler, call `approveExtensionInSettings()` with the reviewed report fingerprint, the exact capability subset to grant, and an authorization callback bound to the authenticated reviewer's workspace permission. Keep `settingsKey` private on the server and use at least 32 bytes of randomly generated secret material per workspace. Resolve the extension path, policy and inspection options on the server. Save the returned entry atomically under `approvals[<id>]` in trusted policy storage. A changed extension or workspace permission profile requires a new review. Remove the entry to revoke it.
+
+To activate a narrower approval, enable `enforceScopedPermissions` only in a host that enforces the complete grant. Bind a `StrictToolDispatcher` to the active extension through `getExtensionPermission` and give every registered tool its `requiredCapabilities`. The callback uses a current `inspectExtension()` report for the active bundle and workspace. Never source the report or identity from tool arguments. The dispatcher rejects calls outside the grant before the tool executes. The application still authorizes the specific record and destination, and must contain direct process, file and network access independently. The standalone CLI reports serious blocks and does not issue or validate Settings approvals.
 
 ## Why Teams Reach For It
 

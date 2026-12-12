@@ -10,8 +10,13 @@ function deny(reason) {
 /** Executes registered tools using policy and identity supplied by the host application. */
 class StrictToolDispatcher {
   #tools = new Map();
+  #getExtensionPermission;
 
-  constructor(tools = {}) {
+  constructor(tools = {}, { getExtensionPermission = null } = {}) {
+    if (getExtensionPermission !== null && typeof getExtensionPermission !== 'function') {
+      throw new TypeError('getExtensionPermission must be a function');
+    }
+    this.#getExtensionPermission = getExtensionPermission;
     for (const [name, tool] of Object.entries(tools)) {
       if (!name.trim() || !['validate', 'authorize', 'execute'].every((key) => typeof tool?.[key] === 'function')) {
         throw new TypeError('Every registered tool requires validation, authorization, and execution callbacks');
@@ -19,12 +24,18 @@ class StrictToolDispatcher {
       if (tool.requiresApproval !== undefined && typeof tool.requiresApproval !== 'boolean') {
         throw new TypeError('requiresApproval must be a boolean');
       }
+      const required = tool.requiredCapabilities;
+      if (getExtensionPermission && (!Array.isArray(required) || required.length === 0
+        || !required.every((capability) => typeof capability === 'string' && capability.trim()))) {
+        throw new TypeError('Every scoped tool must declare its required capabilities');
+      }
       this.#tools.set(name, {
         validate: tool.validate.bind(tool),
         authorize: tool.authorize.bind(tool),
         execute: tool.execute.bind(tool),
         requiresApproval: tool.requiresApproval,
         consumeApproval: typeof tool.consumeApproval === 'function' ? tool.consumeApproval.bind(tool) : null,
+        requiredCapabilities: getExtensionPermission ? [...required] : [],
       });
     }
   }
@@ -43,6 +54,27 @@ class StrictToolDispatcher {
     try {
       args = structuredClone(call.args);
       caller = structuredClone(identity);
+      if (this.#getExtensionPermission) {
+        const report = await this.#getExtensionPermission(structuredClone(caller));
+        if (report?.allowed !== true) {
+          return {
+            ...deny('extension_permission_denied'),
+            findings: report?.findings || [],
+            approvalAction: report?.approvalAction ?? null,
+          };
+        }
+        const grants = Array.isArray(report.grantedCapabilities) ? report.grantedCapabilities : [];
+        const missing = tool.requiredCapabilities.filter((name) => !grants.includes(name));
+        if (missing.length > 0) {
+          return {
+            ...deny('extension_permission_denied'), approvalAction: null,
+            findings: [{
+              code: 'tool_outside_approved_scope', capabilities: missing,
+              message: 'This tool requires permissions outside the approved scope.',
+            }],
+          };
+        }
+      }
 
       // Each policy callback gets a copy so it cannot change the call being authorized.
       if (await tool.validate(structuredClone(args)) !== true) return deny('invalid_arguments');

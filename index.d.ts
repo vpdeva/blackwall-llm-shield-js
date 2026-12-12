@@ -97,19 +97,69 @@ export interface StrictToolRegistration {
   validate(args: Record<string, unknown>): boolean | Promise<boolean>;
   authorize(args: Record<string, unknown>, identity: ToolDispatchIdentity): boolean | Promise<boolean>;
   execute(args: Record<string, unknown>, identity: ToolDispatchIdentity): unknown;
+  requiredCapabilities?: string[];
   requiresApproval?: boolean;
   consumeApproval?(args: Record<string, unknown>, identity: ToolDispatchIdentity): boolean | Promise<boolean>;
 }
 
 export type ToolDispatchResult =
   | { allowed: true; result: unknown }
-  | { allowed: false; reason: 'invalid_call' | 'unknown_tool' | 'missing_identity' | 'invalid_arguments' | 'forbidden' | 'approval_required' | 'policy_error' };
+  | { allowed: false; reason: 'invalid_call' | 'unknown_tool' | 'missing_identity' | 'invalid_arguments' | 'forbidden' | 'approval_required' | 'policy_error' | 'extension_permission_denied'; findings?: ExtensionPermissionFinding[]; approvalAction?: ExtensionApprovalAction };
 
 export class StrictToolDispatcher {
-  constructor(tools?: Record<string, StrictToolRegistration>);
+  constructor(tools?: Record<string, StrictToolRegistration>, options?: {
+    getExtensionPermission?(identity: ToolDispatchIdentity): ExtensionInspectionReport | Promise<ExtensionInspectionReport>;
+  });
   dispatch(call: unknown, identity?: ToolDispatchIdentity | null): Promise<ToolDispatchResult>;
   dispatchMcp(message: unknown, identity?: ToolDispatchIdentity | null): Promise<ToolDispatchResult>;
 }
+
+export interface ExtensionPermissionFinding {
+  code: string;
+  capabilities: string[];
+  message: string;
+}
+
+export type ExtensionApprovalAction = 'review' | 'settings' | null;
+
+export interface ExtensionInspectionOptions {
+  id: string;
+  policyPath: string;
+  manifestPath?: string;
+  settingsKey?: string;
+  enforceScopedPermissions?: boolean;
+}
+
+export interface ExtensionInspectionReport {
+  allowed: boolean;
+  reason: 'approved' | 'approval_required' | 'capability_denied' | 'scope_enforcement_required';
+  kind: 'skill' | 'mcp';
+  id: string;
+  digest: string;
+  capabilities: string[];
+  addedCapabilities: string[];
+  deniedCapabilities: string[];
+  workspaceCapabilities: string[];
+  reviewFingerprint: string;
+  grantedCapabilities: string[];
+  findings: ExtensionPermissionFinding[];
+  approvalAction: ExtensionApprovalAction;
+  severity: 'routine' | 'serious';
+}
+
+export interface SettingsExtensionApproval {
+  digest: string;
+  capabilities: string[];
+  grantedCapabilities: string[];
+  settingsApproval: string;
+}
+
+export function inspectExtension(target: string, options: ExtensionInspectionOptions): ExtensionInspectionReport;
+export function approveExtensionInSettings(target: string, options: ExtensionInspectionOptions, request: {
+  reviewedFingerprint: string;
+  grantedCapabilities: string[];
+  authorizeSettings(): boolean | Promise<boolean>;
+}): Promise<SettingsExtensionApproval>;
 
 export class AgentIdentityRegistry {
   constructor(options?: Record<string, unknown>);

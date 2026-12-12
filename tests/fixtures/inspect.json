@@ -28,5 +28,9 @@
     }
   },
   "mcpExportManifest": "{\"capabilities\":[\"data:export\"]}\n",
-  "mcpExportDigest": "sha256:13fefa9ee90727d118b131200c501d0595536970f312353820b06607cbd6ce0d"
+  "mcpExportDigest": "sha256:13fefa9ee90727d118b131200c501d0595536970f312353820b06607cbd6ce0d",
+  "scopedApproval": {
+    "reviewFingerprint": "sha256:3f75e93559465c694ac9f311121b1f640887c22bbd565b5c739a82c630926b6a",
+    "signature": "2ef9dc514436c9c6937edf9d4e4ae09147d7c7ee9feb33ed3672b909a310c66f"
+  }
 }
