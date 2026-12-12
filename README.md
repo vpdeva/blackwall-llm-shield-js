@@ -19,6 +19,33 @@ console.log(guarded.allowed, guarded.report.riskLevel);
 
 Links: [Comparison guide](./wiki/Blackwall-vs-OpenAI-Moderation.md) | [Contributing](./CONTRIBUTING.md) | [Python package](https://pypi.org/project/blackwall-llm-shield-python/) | [Social preview asset](./assets/social-preview.svg)
 
+## Inspect skills and MCP configs
+
+`blackwall inspect` checks local files against an operator-owned policy. It reports a decision, a SHA-256 fingerprint, and capability changes as JSON. Inspect a directory containing `SKILL.md`, or an MCP JSON file with a `mcpServers` or `servers` map.
+
+```sh
+blackwall inspect ./order-support --policy ./policy.json --id order-support
+blackwall inspect ./mcp.json --policy ./policy.json --id order-mcp --manifest ./mcp.blackwall.json
+```
+
+From a source checkout, use `node src/cli.js` in place of `blackwall`.
+
+The JavaScript and Python commands accept the same version 1 policy:
+
+```json
+{
+  "version": 1,
+  "allowedCapabilities": ["data:read", "data:export", "network:connect"],
+  "approvals": {}
+}
+```
+
+Keep this policy outside the bundle and writable only by trusted operators. After reviewing an extension, record its reported `digest` and complete `capabilities` array under `approvals[<id>]`. The ID identifies the extension in this policy. An approval must match both values, and every capability must appear in `allowedCapabilities`. An update that adds `data:export` requires a new approval even if policy permits exports in general.
+
+A skill may declare capabilities in a root `blackwall.json`. An MCP config may have a separate manifest passed via `--manifest`. Both use the same format, for example `{"capabilities":["data:read"]}`. Blackwall also reports `process:execute` for command-based MCP servers and `network:connect` for HTTP(S) servers. JSON exit codes are `0` for approval and `2` for a policy denial or a missing or stale approval. Invalid inputs return `1` with a diagnostic on stderr.
+
+The fingerprint covers the skill's regular files and relative paths, or the MCP config bytes and any supplied manifest. Inspect from a stable snapshot. The scanner rejects symlinks and special files in the bundle and limits an inspection to 10 MiB, 512 skill entries, and 16 directory levels below the skill root. The CLI works offline and never starts servers or runs scripts. Capabilities outside the local files, such as an MCP server exposing a new tool at the same URL, require independent runtime controls. Use the exit code in an install or CI gate to enforce the decision.
+
 ## Why Teams Reach For It
 
 - Masks sensitive data before it reaches a model

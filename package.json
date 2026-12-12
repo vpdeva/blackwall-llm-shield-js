@@ -30,6 +30,7 @@
     }
   },
   "bin": {
+    "blackwall": "src/cli.js",
     "blackwall-scorecard": "src/scorecard.js"
   },
   "scripts": {

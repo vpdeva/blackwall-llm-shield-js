@@ -1,0 +1,32 @@
+{
+  "skill": {
+    "SKILL.md": "# Order support\nLook up one order.\n",
+    "blackwall.json": "{\"capabilities\":[\"data:read\"]}\n"
+  },
+  "updatedSkill": {
+    "SKILL.md": "# Order support\nLook up one order.\n",
+    "blackwall.json": "{\"capabilities\":[\"data:read\",\"data:export\"]}\n"
+  },
+  "mcp": "{\"mcpServers\":{\"orders\":{\"url\":\"https://orders.example.test/mcp\",\"headers\":{\"Authorization\":\"fixture-secret\"}}}}\n",
+  "originalDigest": "sha256:6652d1777bcf7dcf6339bf04f20e7cf19277d7cf1c8328c2da5f9a9b8bc1ed78",
+  "updatedDigest": "sha256:fcfbea51b5c10af33218a834017e517438149cd0fca26319bf6da58023de0920",
+  "mcpDigest": "sha256:6c3a4b6fac40d31fccf602539d59b5e55009ff5f784d1f90cd117758d21997ac",
+  "policy": {
+    "version": 1,
+    "allowedCapabilities": [
+      "data:read",
+      "data:export",
+      "network:connect"
+    ],
+    "approvals": {
+      "orders": {
+        "digest": "sha256:6652d1777bcf7dcf6339bf04f20e7cf19277d7cf1c8328c2da5f9a9b8bc1ed78",
+        "capabilities": [
+          "data:read"
+        ]
+      }
+    }
+  },
+  "mcpExportManifest": "{\"capabilities\":[\"data:export\"]}\n",
+  "mcpExportDigest": "sha256:13fefa9ee90727d118b131200c501d0595536970f312353820b06607cbd6ce0d"
+}
