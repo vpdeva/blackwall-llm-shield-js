@@ -86,6 +86,31 @@ export class ToolPermissionFirewall {
   inspectCallAsync?(input: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
+export interface ToolDispatchIdentity {
+  userId: string;
+  tenantId: string;
+  agentId: string;
+  [key: string]: unknown;
+}
+
+export interface StrictToolRegistration {
+  validate(args: Record<string, unknown>): boolean | Promise<boolean>;
+  authorize(args: Record<string, unknown>, identity: ToolDispatchIdentity): boolean | Promise<boolean>;
+  execute(args: Record<string, unknown>, identity: ToolDispatchIdentity): unknown;
+  requiresApproval?: boolean;
+  consumeApproval?(args: Record<string, unknown>, identity: ToolDispatchIdentity): boolean | Promise<boolean>;
+}
+
+export type ToolDispatchResult =
+  | { allowed: true; result: unknown }
+  | { allowed: false; reason: 'invalid_call' | 'unknown_tool' | 'missing_identity' | 'invalid_arguments' | 'forbidden' | 'approval_required' | 'policy_error' };
+
+export class StrictToolDispatcher {
+  constructor(tools?: Record<string, StrictToolRegistration>);
+  dispatch(call: unknown, identity?: ToolDispatchIdentity | null): Promise<ToolDispatchResult>;
+  dispatchMcp(message: unknown, identity?: ToolDispatchIdentity | null): Promise<ToolDispatchResult>;
+}
+
 export class AgentIdentityRegistry {
   constructor(options?: Record<string, unknown>);
   register(agentId: string, profile?: Record<string, unknown>): Record<string, unknown>;

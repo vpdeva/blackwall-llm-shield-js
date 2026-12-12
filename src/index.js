@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { StrictToolDispatcher } = require('./tool-dispatcher');
 const RED_TEAM_PROMPT_LIBRARY = require('./red_team_prompts.json');
 const DEFAULT_ENTERPRISE_POLICY = require('./enterprise_policy.json');
 const {
@@ -4667,6 +4668,7 @@ module.exports = {
   StreamingOutputFirewall,
   TruthSovereignReflector,
   ToolPermissionFirewall,
+  StrictToolDispatcher,
   ValueAtRiskCircuitBreaker,
   VisualInstructionDetector,
   WorldviewPolicyRouter,
